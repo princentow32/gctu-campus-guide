@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#123a70" />
+    <title>GCTU Campus Guide</title>
+    <link rel="preconnect" href="https://www.google.com" />
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="preconnect" href="https://tile.openstreetmap.org" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #183251;
+        --muted: #60738a;
+        --paper: #f4f6f9;
+        --white: #fffefa;
+        --line: #dce4ec;
+        --blue: #087da4;
+        --blue-dark: #123a70;
+        --gold: #e2b63e;
+        --shadow: 0 16px 40px rgb(18 58 112 / 14%);
+        font-family: "Aptos", "Trebuchet MS", sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+      button, input { font: inherit; }
+      button { color: inherit; }
+
+      .app { display: grid; grid-template-columns: 390px minmax(0, 1fr); height: 100dvh; min-height: 620px; overflow: hidden; }
+      .sidebar { z-index: 1100; display: flex; flex-direction: column; min-height: 0; background: var(--white); border-right: 1px solid var(--line); }
+      .brand { display: flex; align-items: center; gap: 12px; padding: 22px 24px 18px; }
+      .brand-actions { display: none; align-items: center; gap: 7px; margin-left: auto; }
+      .quick-directions { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--blue-dark); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+      .quick-directions svg { width: 15px; height: 15px; }
+      .panel-toggle { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--white); cursor: pointer; }
+      .panel-toggle svg { width: 17px; height: 17px; transition: transform .18s ease; }
+      .brand-mark { display: block; width: 42px; height: 42px; flex: 0 0 42px; padding: 1px; border: 1px solid #e4d390; border-radius: 50%; background: white; box-shadow: 0 2px 6px rgb(18 58 112 / 16%); object-fit: contain; }
+      .brand-name { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: 0; }
+      .brand-place { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+      .intro { padding: 20px 24px 22px; background: var(--blue-dark); color: white; }
+      .eyebrow { margin: 0 0 7px; color: #f0d47a; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+      .intro h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 29px; font-weight: 500; line-height: 1.12; letter-spacing: 0; }
+      .intro p:last-child { margin: 9px 0 0; color: #dce9f5; font-size: 13px; }
+      .search-wrap { position: relative; padding: 18px 20px 12px; }
+      .search-icon { position: absolute; top: 31px; left: 34px; width: 17px; height: 17px; color: #536e8b; pointer-events: none; }
+      .search { width: 100%; height: 46px; padding: 0 42px; border: 1px solid #dce4ec; border-radius: 8px; outline: none; background: #fbfcfe; color: var(--ink); }
+      .search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(8 125 164 / 15%); }
+      .clear-search { position: absolute; top: 29px; right: 30px; display: none; width: 26px; height: 26px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+      .filters { display: flex; gap: 7px; overflow-x: auto; padding: 0 20px 14px; scrollbar-width: none; }
+      .filters::-webkit-scrollbar { display: none; }
+      .filter { flex: 0 0 auto; padding: 7px 11px; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: #476681; font-size: 12px; cursor: pointer; }
+      .filter:hover { border-color: #91b9d1; }
+      .filter[aria-pressed="true"] { border-color: var(--blue-dark); background: var(--blue-dark); color: white; }
+      .list-heading { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 24px 9px; border-top: 1px solid var(--line); }
+      .list-heading h2 { margin: 12px 0 0; font-size: 13px; font-weight: 750; }
+      .count { color: var(--muted); font-size: 11px; }
+      .place-list { flex: 1; overflow: auto; padding: 0 12px 12px; }
+      .place { display: flex; width: 100%; gap: 12px; align-items: center; padding: 12px; border: 0; border-bottom: 1px solid #eef0ea; background: transparent; text-align: left; cursor: pointer; }
+      .place:hover, .place[aria-current="true"] { border-radius: 7px; background: #eef4fa; }
+      .place-symbol { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: #e7eff8; color: var(--blue-dark); font-size: 16px; }
+      .place-copy { min-width: 0; flex: 1; }
+      .place-copy strong { display: block; overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .place-copy span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+      .place-arrow { color: #71839a; font-size: 18px; }
+      .empty { padding: 28px 20px; color: var(--muted); font-size: 13px; text-align: center; }
+      .notice { margin: 0 16px 14px; padding: 10px 12px; border-left: 3px solid var(--gold); background: #fff7dd; color: #514318; font-size: 11px; line-height: 1.45; }
+      .map-shell { position: relative; min-width: 0; min-height: 0; background: #e8ede5; }
+      #map-view { position: absolute; z-index: 1; inset: 0; display: none; background: #e8ede5; }
+      .map-shell.is-map-mode #map-view { display: block; }
+      .map-shell.is-map-mode #street-view,
+      .map-shell.is-map-mode .view-caption,
+      .map-shell.is-map-mode .view-nav,
+      .map-shell.is-map-mode .view-mode,
+      .map-shell.is-map-mode .view-count { display: none; }
+      #map { position: absolute; inset: 0; }
+      .map-mode-switch { position: absolute; z-index: 460; top: 18px; right: 68px; display: flex; padding: 3px; border: 1px solid rgb(18 58 112 / 16%); border-radius: 7px; background: rgb(255 254 250 / 94%); box-shadow: 0 3px 12px rgb(18 58 112 / 10%); }
+      .map-mode-switch button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--blue-dark); font-size: 11px; font-weight: 700; cursor: pointer; }
+      .map-mode-switch button[aria-pressed="true"] { background: var(--blue-dark); color: white; }
+      .map-caption { position: absolute; z-index: 450; bottom: 20px; left: 20px; max-width: min(340px, calc(100% - 40px)); padding: 10px 13px; border: 1px solid #dce4ec; border-radius: 7px; background: rgb(255 254 250 / 95%); box-shadow: 0 4px 18px rgb(18 58 112 / 10%); color: var(--ink); font-size: 11px; }
+      .map-caption strong, .map-caption span, .map-caption a { display: block; }
+      .map-caption span { margin-top: 4px; color: var(--muted); line-height: 1.4; }
+      .map-caption a { margin-top: 5px; color: var(--blue-dark); font-size: 10px; text-decoration: underline; }
+      .leaflet-tooltip.block-d-label { padding: 5px 8px; border: 1px solid #dce4ec; border-radius: 5px; background: var(--white); color: var(--blue-dark); box-shadow: 0 2px 8px rgb(18 58 112 / 16%); font-size: 11px; font-weight: 700; }
+      #street-view { position: absolute; inset: 0; overflow: hidden; background: #202b29; touch-action: pan-y; user-select: none; }
+      .street-backdrop { position: absolute; inset: -24px; background-position: center; background-size: cover; filter: blur(18px) brightness(.54) saturate(.72); transform: scale(1.05); transition: background-image .25s ease; }
+      .street-backdrop.is-cropped { filter: blur(14px) brightness(.82) saturate(.88); }
+      .street-photo-frame { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+      .street-photo { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; pointer-events: none; transition: opacity .16s ease; }
+      .street-photo.is-changing { opacity: .25; }
+      .street-photo.is-enhanced { filter: contrast(1.06) saturate(1.1) brightness(1.02); }
+      .street-vignette { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(10 20 17 / 50%), transparent 22%, transparent 62%, rgb(10 20 17 / 43%)); pointer-events: none; }
+      .view-caption { position: absolute; z-index: 440; top: 20px; left: 22px; color: white; text-shadow: 0 1px 5px rgb(0 0 0 / 55%); }
+      .view-caption strong { display: block; font-size: 15px; font-weight: 700; }
+      .view-caption span { display: block; margin-top: 4px; color: rgb(255 255 255 / 84%); font-size: 11px; }
+      .view-nav { position: absolute; z-index: 450; top: 50%; left: 18px; right: 18px; display: flex; justify-content: space-between; transform: translateY(-50%); pointer-events: none; }
+      .view-nav button { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgb(255 255 255 / 65%); border-radius: 50%; background: rgb(20 30 27 / 62%); color: white; cursor: pointer; pointer-events: auto; }
+      .view-nav button:hover { background: rgb(20 30 27 / 88%); }
+      .view-nav svg { width: 19px; height: 19px; }
+      #street-view:focus-visible { outline: 3px solid var(--gold); outline-offset: -4px; }
+      .view-count { position: absolute; z-index: 440; right: 20px; bottom: 20px; padding: 8px 11px; border: 1px solid rgb(255 255 255 / 38%); border-radius: 5px; background: rgb(20 30 27 / 62%); color: white; font-size: 11px; }
+      .view-mode { position: absolute; z-index: 440; bottom: 20px; left: 20px; color: white; font-size: 11px; text-shadow: 0 1px 5px rgb(0 0 0 / 65%); }
+      .map-tools { position: absolute; z-index: 450; top: 18px; right: 18px; display: flex; gap: 8px; }
+      .map-tool { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid #dce4ec; border-radius: 8px; background: var(--white); box-shadow: 0 3px 12px rgb(18 58 112 / 10%); cursor: pointer; }
+      .map-tool:hover { background: #edf4fa; }
+      .map-tool svg { width: 19px; height: 19px; }
+      .detail { position: absolute; z-index: 450; right: 18px; bottom: 20px; width: min(320px, calc(100% - 36px)); padding: 16px; border: 1px solid #e4e6df; border-radius: 8px; background: var(--white); box-shadow: var(--shadow); }
+      .detail-top { display: flex; align-items: flex-start; gap: 12px; }
+      .detail-symbol { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 10px; background: #e7eff8; color: var(--blue-dark); font-size: 17px; }
+      .detail h2 { margin: 1px 0 4px; font-size: 16px; line-height: 1.2; }
+      .detail-category { margin: 0; color: var(--muted); font-size: 11px; }
+      .detail-desc { margin: 13px 0; color: #536159; font-size: 12px; line-height: 1.5; }
+      .directions { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 6px; background: var(--blue); color: white; font-size: 12px; font-weight: 700; text-decoration: none; }
+      .directions:hover { background: var(--blue-dark); }
+
+      @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+        .app { display: block; min-height: 0; height: 100dvh; }
+        .app { --sheet-height: min(58dvh, 500px); }
+        .app.is-sheet-collapsed { --sheet-height: calc(68px + env(safe-area-inset-bottom)); }
+        .map-shell { height: 100dvh; }
+        .sidebar { position: absolute; z-index: 1100; right: 0; bottom: 0; left: 0; height: var(--sheet-height); border: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 28px rgb(23 35 31 / 12%); transition: height .22s ease; }
+        .brand { min-height: 60px; padding: 8px 14px; }
+        .brand-actions { display: flex; }
+        .brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+        .brand-name { font-size: 14px; }
+        .brand-place { font-size: 10px; }
+        .intro { padding: 13px 18px 14px; }
+        .intro h1 { font-size: 23px; }
+        .intro p:last-child { margin-top: 5px; font-size: 11px; }
+        .eyebrow { margin-bottom: 4px; font-size: 10px; }
+        .search-wrap { padding: 12px 14px 8px; }
+        .search-icon { top: 25px; left: 28px; }
+        .clear-search { top: 23px; right: 23px; }
+        .filters { padding: 0 14px 8px; }
+        .filter { padding: 6px 9px; font-size: 11px; }
+        .list-heading { padding: 2px 18px 5px; }
+        .list-heading h2 { margin-top: 8px; }
+        .place-list { padding: 0 8px 8px; }
+        .place { padding: 8px; }
+        .notice { margin: 0 12px 8px; padding: 7px 9px; }
+        .map-tools { top: 14px; right: 14px; }
+        .map-mode-switch { top: 62px; right: 14px; }
+        .map-mode-switch button { min-height: 32px; padding: 0 10px; }
+        .map-caption { bottom: calc(var(--sheet-height) + 10px); left: 12px; max-width: calc(100% - 24px); padding: 8px 10px; }
+        .view-caption { top: 14px; left: 14px; }
+        .view-caption strong { font-size: 13px; }
+        .view-nav { top: 62px; left: 14px; right: auto; gap: 8px; transform: none; }
+        .view-nav button { width: 38px; height: 38px; }
+        .view-count { right: 12px; bottom: calc(var(--sheet-height) + 12px); }
+        .view-mode { top: 112px; bottom: auto; left: 14px; }
+        .street-photo-frame { bottom: var(--sheet-height); }
+        .street-photo { object-fit: contain; }
+        .street-photo.is-portrait { object-fit: cover; object-position: 52% center; }
+        .detail { display: none; }
+        .app.is-sheet-collapsed .intro,
+        .app.is-sheet-collapsed .search-wrap,
+        .app.is-sheet-collapsed .filters,
+        .app.is-sheet-collapsed .list-heading,
+        .app.is-sheet-collapsed .place-list,
+        .app.is-sheet-collapsed .notice { display: none; }
+        .app.is-sheet-collapsed .panel-toggle svg { transform: rotate(180deg); }
+      }
+
+      @media (max-width: 380px) {
+        .quick-directions { min-height: 34px; padding: 0 7px; font-size: 10px; }
+        .panel-toggle { width: 34px; height: 34px; }
+        .brand { gap: 8px; padding-right: 10px; padding-left: 10px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app is-sheet-collapsed">
+      <aside class="sidebar" aria-label="Campus places">
+        <header class="brand">
+          <img class="brand-mark" src="assets/Screenshot%202026-11-14%20021742.png" alt="GCTU crest" width="42" height="42" />
+          <div>
+            <p class="brand-name">GCTU Campus Guide</p>
+            <p class="brand-place">Tesano, Accra, Ghana</p>
+          </div>
+          <div class="brand-actions">
+            <a id="quick-directions" class="quick-directions" href="https://www.google.com/maps/dir/?api=1&destination=5.5961513%2C-0.2235271" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"></path></svg>Directions</a>
+            <button id="panel-toggle" class="panel-toggle" type="button" title="Show photo stops" aria-label="Show photo stops" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          </div>
+        </header>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow">Ghana Communication Technology University</p>
+          <h1 id="page-title">Find your way<br />around campus.</h1>
+          <p>Main Campus · Tesano, Accra</p>
+        </section>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="search" class="search" type="search" placeholder="Search places" aria-label="Search campus places" autocomplete="off" />
+          <button id="clear-search" class="clear-search" type="button" aria-label="Clear search">×</button>
+        </div>
+        <nav class="filters" id="filters" aria-label="Filter places by category"></nav>
+        <div class="list-heading"><h2>Places</h2><span id="count" class="count"></span></div>
+        <div id="place-list" class="place-list" role="list"></div>
+        <p class="notice"><strong>Photo tour:</strong> Campus photos are shown as individual viewpoints, not 360° or live navigation. Block D is pinned from your coordinates.</p>
+      </aside>
+
+      <section class="map-shell" aria-label="Campus photo tour">
+        <div id="map-view" aria-label="Two-dimensional map of GCTU Main Campus">
+          <div id="map"></div>
+          <div class="map-caption">
+            <strong>GCTU Main Campus</strong>
+            <span>Block D is pinned from your coordinates; other facility locations still need verification.</span>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+          </div>
+        </div>
+        <div id="street-view" role="application" aria-label="Interactive street-level photo tour" tabindex="0">
+          <div id="photo-backdrop" class="street-backdrop" aria-hidden="true"></div>
+          <div class="street-photo-frame"><img id="street-photo" class="street-photo" src="" alt="GCTU main entrance" draggable="false" /></div>
+          <div class="street-vignette" aria-hidden="true"></div>
+        </div>
+        <div id="view-caption" class="view-caption" aria-live="polite"></div>
+        <nav class="view-nav" aria-label="Photo viewpoints">
+          <button id="previous-view" type="button" title="Previous view" aria-label="Previous photo view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+          <button id="next-view" type="button" title="Next view" aria-label="Next photo view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+        </nav>
+        <div id="view-mode" class="view-mode">Street-level photos · not 360°</div>
+        <div id="view-count" class="view-count"></div>
+        <div class="map-mode-switch" role="group" aria-label="View mode">
+          <button type="button" data-view-mode="photos" aria-pressed="true">Photos</button>
+          <button type="button" data-view-mode="map" aria-pressed="false">2D Map</button>
+        </div>
+        <div class="map-tools">
+          <button id="reset-view" class="map-tool" type="button" title="Reset current view" aria-label="Reset current view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7"></path></svg></button>
+        </div>
+        <article id="detail" class="detail" aria-live="polite"></article>
+      </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const campusCenter = [5.5961513, -0.2235271];
+      const blockDCoordinates = [5.596659081988037, -0.22330765149647563];
+      const categories = ["All", "Campus", "Entrance"];
+      const places = [
+        { id: "main-entrance", name: "Main Entrance", category: "Entrance", icon: "G", coords: campusCenter, photo: "assets/Screenshot%202026-11-14%20011811.png", caption: "GCTU gateway · yellow gates", description: "From the main road, look for the white GCTU gateway over two vehicle lanes, yellow metal gates, blue boundary walls, and the adjoining blue geometric facade." },
+        { id: "entrance-sign", name: "Entrance Sign", category: "Entrance", icon: "G", coords: campusCenter, photo: "assets/Screenshot%202026-11-14%20011739.png", caption: "Roadside GCTU sign · red arrow", description: "The roadside GCTU sign has the university crest and a red arrow toward the gate; the communications tower rises behind it." },
+        { id: "campus-courtyard", name: "Campus Courtyard", category: "Campus", icon: "G", coords: campusCenter, photo: "assets/courtyard.jpg", caption: "Campus courtyard · entrance area", description: "An aerial view of the GCTU campus courtyard, parking area, entrance buildings, and surrounding grounds.", mode: "Campus photo", enhanced: true },
+        { id: "block-d", name: "Block D", category: "Campus", icon: "D", coords: blockDCoordinates, photo: "assets/block-d.jpg", caption: "Block D · pinned from your coordinates", description: "Block D, shown using the photo you provided and located using the coordinates you supplied.", mode: "Campus building photo", enhanced: true }
+      ];
+      const photoStops = places.filter((place) => place.photo);
+
+      let activeCategory = "All";
+      let selectedId = "main-entrance";
+      const app = document.querySelector(".app");
+      const list = document.getElementById("place-list");
+      const search = document.getElementById("search");
+      const detail = document.getElementById("detail");
+      const panelToggle = document.getElementById("panel-toggle");
+      const quickDirections = document.getElementById("quick-directions");
+      const photo = document.getElementById("street-photo");
+      const backdrop = document.getElementById("photo-backdrop");
+      const mapShell = document.querySelector(".map-shell");
+      let map;
+      const campusMarkers = new Map();
+
+      function initializeMap() {
+        if (map) return;
+        map = L.map("map", { zoomControl: false }).setView(campusCenter, 18);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 20,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        L.control.zoom({ position: "topleft" }).addTo(map);
+        L.circleMarker(campusCenter, {
+          radius: 9,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#087da4",
+          fillOpacity: 1
+        }).addTo(map).bindPopup("<strong>GCTU Main Campus</strong><br>Tesano, Accra · campus area");
+
+        const blockDMarker = L.circleMarker(blockDCoordinates, {
+          radius: 9,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#e2b63e",
+          fillOpacity: 1
+        }).addTo(map).bindPopup("<strong>Block D</strong><br>Campus location from your pin");
+        blockDMarker.bindTooltip("Block D", { permanent: true, direction: "top", offset: [0, -10], className: "block-d-label" });
+        campusMarkers.set("block-d", blockDMarker);
+        blockDMarker.on("click", () => selectPlace("block-d"));
+      }
+
+      function setViewMode(mode) {
+        const showMap = mode === "map";
+        mapShell.classList.toggle("is-map-mode", showMap);
+        document.querySelectorAll("[data-view-mode]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.viewMode === mode));
+        });
+        if (showMap) {
+          initializeMap();
+          requestAnimationFrame(() => map.invalidateSize());
+        }
+      }
+
+      function showPhoto(place) {
+        photo.classList.add("is-changing");
+        photo.alt = `${place.name} at Ghana Communication Technology University`;
+        photo.classList.toggle("is-portrait", Boolean(place.portrait));
+        photo.classList.toggle("is-enhanced", Boolean(place.enhanced));
+        backdrop.style.backgroundImage = `url("${place.photo}")`;
+        backdrop.classList.toggle("is-cropped", Boolean(place.cropBottom));
+        document.getElementById("view-caption").innerHTML = `<strong>${place.name}</strong><span>${place.caption} · GCTU, Tesano</span>`;
+        document.getElementById("view-mode").textContent = place.mode || (place.cropBottom ? "Aerial campus overview" : "Street-level photos · not 360°");
+        const index = photoStops.findIndex((item) => item.id === place.id);
+        document.getElementById("view-count").textContent = `${String(index + 1).padStart(2, "0")} / ${String(photoStops.length).padStart(2, "0")}`;
+
+        if (!place.cropBottom) {
+          photo.src = place.photo;
+          return;
+        }
+
+        const source = new Image();
+        source.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = source.naturalWidth;
+          canvas.height = Math.round(source.naturalHeight * (1 - place.cropBottom));
+          canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+          const croppedImage = canvas.toDataURL("image/jpeg", 0.92);
+          photo.src = croppedImage;
+          backdrop.style.backgroundImage = `url("${croppedImage}")`;
+        };
+        source.onerror = () => { photo.src = place.photo; };
+        source.src = place.photo;
+      }
+
+      photo.addEventListener("load", () => photo.classList.remove("is-changing"));
+
+      function renderFilters() {
+        document.getElementById("filters").innerHTML = categories.map((category) =>
+          `<button class="filter" type="button" data-category="${category}" aria-pressed="${activeCategory === category}">${category}</button>`
+        ).join("");
+      }
+
+      function visiblePlaces() {
+        const term = search.value.trim().toLowerCase();
+        return places.filter((place) => {
+          const matchesCategory = activeCategory === "All" || place.category === activeCategory;
+          const matchesSearch = !term || `${place.name} ${place.category}`.toLowerCase().includes(term);
+          return matchesCategory && matchesSearch;
+        });
+      }
+
+      function renderList() {
+        const visible = visiblePlaces();
+        document.getElementById("count").textContent = `${visible.length} ${visible.length === 1 ? "place" : "places"}`;
+        document.getElementById("clear-search").style.display = search.value ? "block" : "none";
+        list.innerHTML = visible.length ? visible.map((place) => `
+          <button class="place" type="button" role="listitem" data-place="${place.id}" aria-current="${selectedId === place.id}">
+            <span class="place-symbol" aria-hidden="true">${place.icon}</span>
+            <span class="place-copy"><strong>${place.name}</strong><span>${place.caption} · GCTU</span></span>
+            <span class="place-arrow" aria-hidden="true">›</span>
+          </button>`).join("") : '<div class="empty">No places match that search.</div>';
+      }
+
+      function renderDetail(place) {
+        const destination = encodeURIComponent(`${place.coords[0]},${place.coords[1]}`);
+        quickDirections.href = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+        detail.innerHTML = `
+          <div class="detail-top">
+            <span class="detail-symbol" aria-hidden="true">${place.icon}</span>
+            <div><h2>${place.name}</h2><p class="detail-category">${place.caption} · GCTU, Tesano</p></div>
+          </div>
+          <p class="detail-desc">${place.description}</p>
+          <a class="directions" href="https://www.google.com/maps/dir/?api=1&destination=${destination}" target="_blank" rel="noopener noreferrer">↗ Directions to campus</a>`;
+      }
+
+      function selectPlace(id) {
+        const selectionChanged = selectedId !== id;
+        selectedId = id;
+        const place = places.find((item) => item.id === id);
+        renderList();
+        renderDetail(place);
+        if (place.photo) {
+          setViewMode("photos");
+          showPhoto(place);
+        } else {
+          setViewMode("map");
+          map.flyTo(place.coords, 19, { duration: 0.45 });
+        }
+      }
+
+      document.getElementById("filters").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-category]");
+        if (!button) return;
+        activeCategory = button.dataset.category;
+        renderFilters();
+        renderList();
+      });
+      list.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-place]");
+        if (button) {
+          selectPlace(button.dataset.place);
+          if (window.matchMedia("(max-width: 760px)").matches) setSheetCollapsed(true);
+        }
+      });
+      search.addEventListener("input", renderList);
+      document.getElementById("clear-search").addEventListener("click", () => { search.value = ""; renderList(); search.focus(); });
+
+      function setSheetCollapsed(collapsed) {
+        app.classList.toggle("is-sheet-collapsed", collapsed);
+        panelToggle.setAttribute("aria-expanded", String(!collapsed));
+        panelToggle.setAttribute("aria-label", collapsed ? "Show photo stops" : "Hide photo stops");
+        panelToggle.title = collapsed ? "Show photo stops" : "Hide photo stops";
+      }
+
+      panelToggle.addEventListener("click", () => setSheetCollapsed(!app.classList.contains("is-sheet-collapsed")));
+      document.querySelector(".map-mode-switch").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-view-mode]");
+        if (!button) return;
+        if (button.dataset.viewMode === "photos" && !places.find((place) => place.id === selectedId)?.photo) {
+          selectPlace("main-entrance");
+        }
+        setViewMode(button.dataset.viewMode);
+      });
+      function movePhoto(direction) {
+        const current = photoStops.findIndex((item) => item.id === selectedId);
+        const start = current < 0 ? 0 : current;
+        const next = (start + direction + photoStops.length) % photoStops.length;
+        selectPlace(photoStops[next].id);
+      }
+
+      document.getElementById("previous-view").addEventListener("click", () => movePhoto(-1));
+      document.getElementById("next-view").addEventListener("click", () => movePhoto(1));
+      document.getElementById("reset-view").addEventListener("click", () => {
+        if (mapShell.classList.contains("is-map-mode")) map.flyTo(campusCenter, 18);
+        else selectPlace("main-entrance");
+      });
+      document.getElementById("street-view").addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") movePhoto(-1);
+        if (event.key === "ArrowRight") movePhoto(1);
+      });
+
+      let pointerStart = null;
+      const streetView = document.getElementById("street-view");
+      streetView.addEventListener("pointerdown", (event) => { pointerStart = { x: event.clientX, y: event.clientY }; });
+      streetView.addEventListener("pointerup", (event) => {
+        if (!pointerStart) return;
+        const horizontalMovement = event.clientX - pointerStart.x;
+        const verticalMovement = event.clientY - pointerStart.y;
+        if (Math.abs(horizontalMovement) > 65 && Math.abs(horizontalMovement) > Math.abs(verticalMovement) * 1.2) {
+          movePhoto(horizontalMovement < 0 ? 1 : -1);
+        }
+        pointerStart = null;
+      });
+
+      renderFilters();
+      renderList();
+      selectPlace(selectedId);
+      setViewMode("photos");
+    </script>
+  </body>
+</html>
